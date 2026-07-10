@@ -1,6 +1,8 @@
-# 青龙 GitHub Hosts DNS 重定向
+# 青龙 Hosts DNS 重定向
 
 定时读取 [`ittuann/GitHub-IP-hosts`](https://github.com/ittuann/GitHub-IP-hosts) 的 `hosts_single` 订阅，将每个 GitHub 相关域名及其优选 IPv4 同步到 Landscape Router 的 DNS 重定向规则。脚本仅依赖 Node.js 内置模块。
+
+仓库同时提供 Steam hosts 同步任务，读取 [`Clov614/SteamHostSync`](https://github.com/Clov614/SteamHostSync) 的 `Hosts_steam`，并使用独立的规则备注，避免与 GitHub 规则互相影响。
 
 默认订阅地址：
 
@@ -24,6 +26,14 @@ https://cdn.jsdelivr.net/gh/ittuann/GitHub-IP-hosts@main/hosts_single
 | `LANDSCAPE_TLS_VERIFY` | 否 | `false` | 是否校验路由 API 的 TLS 证书；可信证书建议设为 `true` |
 | `REQUEST_TIMEOUT_MS` | 否 | `15000` | 订阅和 API 请求超时毫秒数 |
 
+Steam 任务复用上述 Landscape 连接变量，另提供以下配置：
+
+| 变量 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `STEAM_HOSTS_SOURCE` | 否 | `https://cdn.jsdelivr.net/gh/Clov614/SteamHostSync@main/Hosts_steam` | Steam hosts 订阅地址，仅允许 HTTPS |
+| `STEAM_DOMAINS` | 否 | 空 | 只同步指定域名，英文逗号分隔；空表示全部同步 |
+| `STEAM_RULE_REMARK` | 否 | `QingLong Steam Hosts` | Steam 规则的备注前缀 |
+
 ### 同步多个 Landscape
 
 配置 `LANDSCAPE_TARGETS` 后，脚本会忽略上表中的单路由账号变量。值为 JSON 数组，例如：
@@ -45,12 +55,13 @@ https://cdn.jsdelivr.net/gh/ittuann/GitHub-IP-hosts@main/hosts_single
     "password": "备用路由密码",
     "tlsVerify": false,
     "applyFlows": [0],
-    "remarkPrefix": "QingLong GitHub Hosts"
+    "remarkPrefix": "QingLong GitHub Hosts",
+    "steamRemarkPrefix": "QingLong Steam Hosts"
   }
 ]
 ```
 
-字段 `name` 仅用于日志；`tlsVerify` 默认为 `false`，`applyFlows` 默认为空数组，`remarkPrefix` 默认为 `QingLong GitHub Hosts`。青龙环境变量中应填写单行 JSON。
+字段 `name` 仅用于日志；`tlsVerify` 默认为 `false`，`applyFlows` 默认为空数组，`remarkPrefix` 默认为 `QingLong GitHub Hosts`。Steam 任务使用 `steamRemarkPrefix`，未配置时默认为 `QingLong Steam Hosts`。青龙环境变量中应填写单行 JSON。
 
 例如仅同步常用的网页、API、静态资源和下载域名：
 
@@ -66,16 +77,16 @@ GITHUB_DOMAINS=github.com,api.github.com,raw.githubusercontent.com,github.github
 | --- | --- |
 | 名称 | `Landscape GitHub Hosts` |
 | 类型 | `公开仓库` |
-| 链接 | `<仓库地址>` |
+| 链接 | `https://github.com/TianTianHang/qinglong-scripts.git` |
 | 分支 | `main` |
 | 定时类型 | `crontab` |
 | 定时规则 | `7 3 * * *` |
-| 白名单 | `github_fastest_ip.js` |
+| 白名单 | `github_fastest_ip.js|steam_hosts_sync.js|hosts_sync.js` |
 
 也可以在青龙容器中通过命令创建仓库拉取任务：
 
 ```bash
-ql repo '<仓库地址>' 'github_fastest_ip.js' '' '' 'main'
+ql repo 'https://github.com/TianTianHang/qinglong-scripts.git' 'github_fastest_ip.js|steam_hosts_sync.js|hosts_sync.js' '' '' 'main'
 ```
 
 这里的订阅定时 `7 3 * * *` 只负责每天拉取一次仓库代码。环境变量仍保存在青龙面板中，不应提交到仓库。
@@ -101,6 +112,12 @@ task github_fastest_ip.js
 17 0,6,12,18 * * *
 ```
 
+Steam 任务命令为 `task steam_hosts_sync.js`，每天在 `00:23`、`06:23`、`12:23`、`18:23` 运行：
+
+```text
+23 0,6,12,18 * * *
+```
+
 ## 同步行为
 
 - 每个订阅域名对应一条 Landscape DNS 重定向规则。
@@ -117,4 +134,13 @@ LANDSCAPE_URL='https://192.168.10.1:6443' \
 LANDSCAPE_USERNAME='你的用户名' \
 LANDSCAPE_PASSWORD='你的密码' \
 node github_fastest_ip.js
+```
+
+Steam 任务使用相同的 Landscape 登录变量：
+
+```bash
+LANDSCAPE_URL='https://192.168.10.1:6443' \
+LANDSCAPE_USERNAME='你的用户名' \
+LANDSCAPE_PASSWORD='你的密码' \
+node steam_hosts_sync.js
 ```
